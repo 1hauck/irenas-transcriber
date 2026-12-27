@@ -54,6 +54,7 @@ STATIC_FILES = {
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "application/javascript; charset=utf-8"),
     "/recorder.js": ("recorder.js", "application/javascript; charset=utf-8"),
+    "/ui-language.js": ("ui-language.js", "application/javascript; charset=utf-8"),
     "/cassette.svg": ("cassette.svg", "image/svg+xml"),
     "/pierogi.svg": ("pierogi.svg", "image/svg+xml"),
 }

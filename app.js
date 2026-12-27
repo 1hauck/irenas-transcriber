@@ -3,10 +3,12 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
+  const ui = window.uiLanguage;
   $("open-file").onclick = () => { if (!running) $("file-input").click(); };
   $("help").onclick = () => $("manual").showModal();
   const clock = document.querySelector(".tray time");
-  function updateClock() { clock.textContent = new Date().toLocaleTimeString("pl-PL", {hour: "2-digit", minute: "2-digit"}); }
+  function updateClock() { clock.textContent = new Date().toLocaleTimeString(ui.text("pl-PL", "en-GB"), {hour: "2-digit", minute: "2-digit"}); }
+  document.addEventListener("uilanguagechange", updateClock);
   updateClock();
   setInterval(updateClock, 10000);
 
@@ -40,7 +42,7 @@
   let previewURL = null;
   const recorder = window.LocalRecorder;
   const recordBtn = $("record-btn");
-  const recordLabel = recordBtn?.textContent;
+  const recordLabel = ["Nagraj", "Record"];
   let controller = null;
   let running = false;
   let paragraphs = [];
@@ -49,9 +51,9 @@
   let prog = { done: 0, total: 0, eta: 0 };
 
   /* ---------------- formatting ---------------- */
-  function fmtBytes(n) {
-    if (n >= 1e9) return (n / 1e9).toFixed(2).replace(".", ",") + " GB";
-    if (n >= 1e6) return (n / 1e6).toFixed(1).replace(".", ",") + " MB";
+  function fmtBytes(n, decimal) {
+    if (n >= 1e9) return (n / 1e9).toFixed(2).replace(".", decimal) + " GB";
+    if (n >= 1e6) return (n / 1e6).toFixed(1).replace(".", decimal) + " MB";
     return Math.round(n / 1e3) + " KB";
   }
 
@@ -67,18 +69,18 @@
   }
 
   function fmtEta(sec) {
-    if (!isFinite(sec) || sec <= 0) return "szacuję czas…";
-    if (sec < 90) return `jeszcze ok. ${Math.ceil(sec)} s`;
-    return `jeszcze ok. ${Math.ceil(sec / 60)} min`;
+    if (!isFinite(sec) || sec <= 0) return ui.text("szacuję czas…", "estimating time…");
+    const time = sec < 90 ? `${Math.ceil(sec)} s` : `${Math.ceil(sec / 60)} min`;
+    return ui.text(`jeszcze ok. ${time}`, `about ${time} left`);
   }
 
   /* ---------------- flavor text ---------------- */
   const DONE_QUIPS = [
-    "Szybciej niż Martin przy zmywaniu! 🏆",
-    "Ani bajt nie opuścił tego Maca. Chmura się boczy. ☁️",
-    "Whisper zasłużyła na drzemkę. 😴",
-    "No i już! ⚡ Nawet czajnik nie zdążył zagwizdać.",
-    "Podczas spisywania nie ucierpiał żaden abonament. 💛",
+    ["Szybciej niż Martin przy zmywaniu! 🏆", "Faster than Martin doing the dishes! 🏆"],
+    ["Ani bajt nie opuścił tego Maca. Chmura się boczy. ☁️", "Not a byte left this Mac. The cloud is sulking. ☁️"],
+    ["Whisper zasłużyła na drzemkę. 😴", "Whisper has earned a nap. 😴"],
+    ["No i już! ⚡ Nawet czajnik nie zdążył zagwizdać.", "All done! ⚡ The kettle hasn’t even whistled yet."],
+    ["Podczas spisywania nie ucierpiał żaden abonament. 💛", "No subscriptions were harmed in the making of this transcript. 💛"],
   ];
   let quipIdx = 0;
   function nextQuip() {
@@ -86,14 +88,51 @@
   }
 
   /* ---------------- small UI helpers ---------------- */
-  function setStatus(msg) {
-    els.status.textContent = msg;
+  // Match only API messages, never uploaded names or transcribed text.
+  const backendPairs = [
+    ["Rozplątuję dźwięki…", "Untangling the audio…"],
+    ["Budzę Whisper… Ma mocny sen.", "Waking Whisper up… It’s a deep sleeper."],
+    ["Nie znaleziono pliku.", "File not found."],
+    ["Nie ma takiego adresu.", "Address not found."],
+    ["Po kolei! Już spisuję jedno nagranie. Najpierw anuluj trwającą transkrypcję i spróbuj ponownie.", "One at a time! Cancel the current transcription and try again."],
+    ["Brakuje modelu. Kliknij dwukrotnie setup.command, a instalator zajmie się resztą.", "Model missing. Double-click setup.command and the installer will do the rest."],
+    ["Brak ffmpeg. W Terminalu wpisz: brew install ffmpeg", "ffmpeg is missing. In Terminal, run: brew install ffmpeg"],
+    ["Przesłany plik jest pusty.", "The uploaded file is empty."],
+    ["W tym pliku nie ma nagrania.", "This file contains no audio."],
+    ["Dozwolone są tylko lokalne żądania z tego samego źródła", "Local same-origin requests only"],
+    ["Nieprawidłowy adres żądania", "Invalid request target"],
+    ["Błąd odczytu lub zapisu nagrania", "Recording I/O failed"],
+    ["Nieprawidłowy nagłówek Content-Length", "Invalid Content-Length"],
+    ["Najpierw zakończ nagranie", "Finish the recording first"],
+    ["Brak numeru lub danych fragmentu", "Expected seq and nonempty binary chunk"],
+    ["Fragment przekracza 64 MiB", "Chunk exceeds 64 MiB"],
+    ["Niebezpieczny katalog zapisu", "Unsafe storage directory"],
+    ["Nie znaleziono nagrania", "Unknown recording"],
+    ["Niebezpieczny wpis w katalogu zapisu", "Unsafe storage entry"],
+    ["Nie przesłano wszystkich danych", "Incomplete upload"],
+    ["Nagranie już zakończone", "Already finished"],
+    ["Brakuje poprzedniego fragmentu", "Missing previous chunk"],
+    ["Sprzeczne dane fragmentu", "Conflicting chunk"],
+    ["Brak fragmentów nagrania", "No chunks yet"],
+    ["Zainstaluj ffmpeg, aby zakończyć nagranie", "Install ffmpeg to finish this recording"],
+    ["Nie udało się przekonwertować nagrania WebM/Opus", "Could not convert WebM/Opus recording"],
+  ];
+  function backendMessage(msg) {
+    for (const [prefix, en] of [["Nieobsługiwany język: ", "Unsupported language: "],
+      ["ffmpeg nie zdołał odczytać tego pliku.", "ffmpeg could not read this file."]]) {
+      if (msg.startsWith(prefix)) return [msg, en + msg.slice(prefix.length)];
+    }
+    return backendPairs.find(pair => pair.includes(msg)) || [msg, msg];
+  }
+  const errorPair = err => err.messages || backendMessage(err.message);
+  function setStatus(msg, en = msg) {
+    ui.bind(els.status, msg, en);
     els.status.hidden = !msg;
     if (msg) els.error.hidden = true;
   }
 
-  function setError(msg) {
-    els.error.textContent = msg;
+  function setError(msg, en = msg) {
+    ui.bind(els.error, msg, en);
     els.error.hidden = !msg;
     if (msg) els.status.hidden = true;
   }
@@ -101,7 +140,7 @@
   function setRunningUI(on) {
     running = on;
     els.transcribeBtn.disabled = on || !(file || recording);
-    els.transcribeBtn.textContent = on && !captureBusy ? "Spisuję…" : "Transkrybuj";
+    ui.bind(els.transcribeBtn, ...(on && !captureBusy ? ["Spisuję…", "Transcribing…"] : ["Transkrybuj", "Transcribe"]));
     els.clearFile.disabled = on;
     els.cancelBtn.hidden = !on || captureBusy;
     els.dropzone.disabled = on;
@@ -116,27 +155,33 @@
     if (on) setError("");
   }
 
+  let elapsed = 0;
   function renderProgress() {
+    elapsed = (Date.now() - startedAt) / 1000;
+    displayProgress();
+  }
+  document.addEventListener("uilanguagechange", () => { if (!els.progressWrap.hidden) displayProgress(); });
+  function displayProgress() {
     const pct = prog.total ? Math.round((prog.done / prog.total) * 100) : 0;
     els.barFill.style.width = pct + "%";
-    const elapsed = (Date.now() - startedAt) / 1000;
     els.progressText.textContent =
-      `Fragmenty: ${prog.done}/${prog.total} · ${pct}% · ` +
-      `czas: ${fmtDur(elapsed)}` + (prog.done < prog.total ? ` · ${fmtEta(prog.eta)}` : "");
+      `${ui.text("Fragmenty", "Chunks")}: ${prog.done}/${prog.total} · ${pct}% · ` +
+      `${ui.text("czas", "elapsed")}: ${fmtDur(elapsed)}` + (prog.done < prog.total ? ` · ${fmtEta(prog.eta)}` : "");
   }
 
   /* ---------------- startup banner ---------------- */
   const banner = $("offline-banner");
   const bannerText = $("banner-text");
-  function showBanner(msg) {
-    bannerText.textContent = msg;
+  function showBanner(pl, en) {
+    ui.bind(bannerText, pl, en);
     banner.hidden = false;
   }
   if (location.protocol === "file:") {
     showBanner(
       "Ta strona jest otwarta prosto z folderu. Żeby spisać nagranie, " +
       "kliknij dwukrotnie start.command. Program sam otworzy stronę pod adresem " +
-      "127.0.0.1. To tylko Twój Mac rozmawia ze sobą. Nic nie trafia do internetu.");
+      "127.0.0.1. To tylko Twój Mac rozmawia ze sobą. Nic nie trafia do internetu.",
+      "This page was opened directly from a folder. To transcribe a recording, double-click start.command. The app will open at 127.0.0.1. That’s just your Mac talking to itself. Nothing goes online.");
   }
 
   /* ---------------- model status ---------------- */
@@ -146,15 +191,15 @@
       const ok = !!s.ready;
       els.modelStatus.classList.toggle("ok", ok);
       els.modelStatus.classList.toggle("bad", !ok);
-      els.modelStatusText.textContent = ok
-        ? "Whisper już nie śpi · działa bez internetu 🤫"
+      ui.bind(els.modelStatusText, ...(ok
+        ? ["Whisper już nie śpi · działa bez internetu 🤫", "Whisper is awake · works offline 🤫"]
         : s.ffmpeg === false
-          ? "Brak ffmpeg. W Terminalu wpisz: brew install ffmpeg"
-          : "Brak modelu. Najpierw kliknij dwukrotnie setup.command.";
+          ? backendMessage("Brak ffmpeg. W Terminalu wpisz: brew install ffmpeg")
+          : ["Brak modelu. Najpierw kliknij dwukrotnie setup.command.", "Model missing. Double-click setup.command first."]));
     })
     .catch(() => {
       els.modelStatus.classList.add("bad");
-      els.modelStatusText.textContent = "Lokalny serwer nie odpowiada";
+      ui.bind(els.modelStatusText, "Lokalny serwer nie odpowiada", "Local server is not responding");
     });
 
   /* ---------------- file picking ---------------- */
@@ -163,7 +208,7 @@
     els.transcript.innerHTML = "";
     els.transcriptCard.hidden = true;
     els.copyBtn.disabled = true;
-    els.copyBtn.textContent = "Kopiuj";
+    ui.bind(els.copyBtn, "Kopiuj", "Copy");
     els.downloadBtn.disabled = true;
     els.progressWrap.hidden = true;
   }
@@ -178,7 +223,10 @@
     setError("");
     els.fileInfo.hidden = false;
     els.fileName.textContent = f.name;
-    els.fileMeta.textContent = fmtBytes(f.size);
+    function showMeta(suffix = "") {
+      ui.bind(els.fileMeta, fmtBytes(f.size, ",") + suffix, fmtBytes(f.size, ".") + suffix);
+    }
+    showMeta();
     els.transcribeBtn.disabled = false;
 
     // Duration probe (cosmetic; the server measures the real duration).
@@ -186,8 +234,7 @@
     const audio = new Audio();
     audio.preload = "metadata";
     audio.onloadedmetadata = () => {
-      if (file === f) els.fileMeta.textContent =
-        `${fmtBytes(f.size)} \u00b7 ${fmtDur(audio.duration)}`;
+      if (file === f) showMeta(` \u00b7 ${fmtDur(audio.duration)}`);
       URL.revokeObjectURL(url);
     };
     audio.onerror = () => URL.revokeObjectURL(url);
@@ -264,7 +311,10 @@
       if (pending.some(item => item.id === previous)) select.value = previous;
       $("recovery").hidden = !pending.length;
     } catch (err) {
-      if (!running && version === listVersion) setError(`Nie można pobrać listy nagrań: ${err.message}`);
+      if (!running && version === listVersion) {
+        const [pl, en] = errorPair(err);
+        setError(`Nie można pobrać listy nagrań: ${pl}`, `Could not load the recordings list: ${en}`);
+      }
     }
   }
 
@@ -274,23 +324,24 @@
     captureBusy = true;
     setRunningUI(true);
     $("playback").pause();
-    setStatus(recoverId ? "Odzyskuję nagranie…" : "Czekam na mikrofon…");
+    if (recoverId) setStatus("Odzyskuję nagranie…", "Recovering recording…");
+    else setStatus("Czekam na mikrofon…", "Waiting for the microphone…");
     function stopping() {
       stopCapture = null;
       recordBtn.disabled = true;
       $("record-live").hidden = true;
-      setStatus("Zapisuję nagranie…");
+      setStatus("Zapisuję nagranie…", "Saving recording…");
     }
     try {
       const item = recoverId ? await recorder.recover(recoverId) : await recorder.capture({
         live(stop) {
           stopCapture = stop;
-          recordBtn.textContent = "Zatrzymaj i transkrybuj";
+          ui.bind(recordBtn, "Zatrzymaj i transkrybuj", "Stop and transcribe");
           recordBtn.disabled = false;
           $("record-time").textContent = fmtDur(0);
           $("record-meter").value = 0;
           $("record-live").hidden = false;
-          setStatus("Nagrywam…");
+          setStatus("Nagrywam…", "Recording…");
         },
         levels(seconds, rms) {
           $("record-time").textContent = fmtDur(seconds);
@@ -303,17 +354,23 @@
       resetOutput();
       els.fileInfo.hidden = false;
       els.fileName.textContent = item.name;
-      els.fileMeta.textContent = "MP3";
+      ui.bind(els.fileMeta, "MP3", "MP3");
       preview(`${recorder.path(item.id)}/audio`);
-      $("recording-note").textContent = `${item.warning || ""} Nagranie MP3 zapisano w Dokumenty/Irena.`.trim();
+      const [pl, en] = item.warning || ["", ""];
+      ui.bind($("recording-note"), `${pl} Nagranie MP3 zapisano w Dokumenty/Irena.`.trim(), `${en} MP3 saved in Documents/Irena.`.trim());
       $("recording-note").hidden = false;
       saved = true;
     } catch (err) {
-      setError(err.name === "NotAllowedError" ? "Brak dostępu do mikrofonu. Zezwól na mikrofon w Brave i w ustawieniach prywatności Maca." : `Nie udało się zapisać nagrania: ${err.message}. Zapisane fragmenty znajdziesz na liście odzyskiwania.`);
+      if (err.name === "NotAllowedError") {
+        setError("Brak dostępu do mikrofonu. Zezwól na mikrofon w Brave i w ustawieniach prywatności Maca.", "Microphone access denied. Allow microphone access in Brave and in your Mac’s privacy settings.");
+      } else {
+        const [pl, en] = errorPair(err);
+        setError(`Nie udało się zapisać nagrania: ${pl}. Zapisane fragmenty znajdziesz na liście odzyskiwania.`, `Could not save the recording: ${en}. Look for saved chunks in the recovery list.`);
+      }
     } finally {
       stopCapture = null;
       captureBusy = false;
-      recordBtn.textContent = recordLabel;
+      ui.bind(recordBtn, ...recordLabel);
       $("record-live").hidden = true;
       setRunningUI(false);
       refreshRecovery();
@@ -322,8 +379,9 @@
   }
 
   if (recordBtn) {
+    ui.bind(recordBtn, ...recordLabel);
     setRunningUI(false);
-    if (!recorder?.supported()) recordBtn.title = "Nagrywanie wymaga obsługi WebM/Opus, mikrofonu i Web Locks.";
+    if (!recorder?.supported()) ui.bind(recordBtn, "Nagrywanie wymaga obsługi WebM/Opus, mikrofonu i Web Locks.", "Recording requires WebM/Opus, a microphone and Web Locks support.", "title");
     recordBtn.onclick = () => stopCapture ? stopCapture() : selectRecording();
     $("recover-btn").onclick = () => {
       const id = $("recovery-select").value;
@@ -352,7 +410,7 @@
         break;
 
       case "status":
-        setStatus(ev.message || "");
+        setStatus(...backendMessage(ev.message || ""));
         break;
 
       case "progress":
@@ -377,23 +435,25 @@
         }
         break;
 
-      case "done":
+      case "done": {
         stopTimer();
         prog.done = prog.total;
         renderProgress();
+        const [pl, en] = nextQuip();
         setStatus(
           `Gotowe! Długość nagrania: ${fmtDur(ev.duration)}, czas spisywania: ${fmtDur(ev.elapsed)}. ` +
-          nextQuip());
+          pl, `Done! Recording length: ${fmtDur(ev.duration)}, transcription time: ${fmtDur(ev.elapsed)}. ${en}`);
         break;
+      }
 
       case "cancelled":
         stopTimer();
-        setStatus("Anulowano. Whisper wraca pod kołdrę. 😴");
+        setStatus("Anulowano. Whisper wraca pod kołdrę. 😴", "Cancelled. Whisper is going back to bed. 😴");
         break;
 
       case "error":
         stopTimer();
-        setError(ev.message || "Nieznany błąd serwera");
+        setError(...(ev.message ? backendMessage(ev.message) : ["Nieznany błąd serwera", "Unknown server error"]));
         break;
     }
   }
@@ -402,7 +462,7 @@
     if (!(file || recording) || running) return;
     setRunningUI(true);
     resetOutput();
-    setStatus("Wysyłam nagranie na 127.0.0.1. To serwer godny zaufania: mieszka w Twoim Macu.");
+    setStatus("Wysyłam nagranie na 127.0.0.1. To serwer godny zaufania: mieszka w Twoim Macu.", "Sending the recording to 127.0.0.1. It’s a server you can trust: it lives on your Mac.");
     controller = new AbortController();
 
     try {
@@ -417,9 +477,9 @@
       });
 
       if (!res.ok || !res.body) {
-        let msg = `Błąd serwera (${res.status})`;
-        try { msg = (await res.json()).error || msg; } catch { /* keep default */ }
-        throw new Error(msg);
+        const body = await res.json().catch(() => null);
+        const messages = body?.error ? backendMessage(body.error) : [`Błąd serwera (${res.status})`, `Server error (${res.status})`];
+        throw Object.assign(new Error(messages[0]), { messages });
       }
 
       const reader = res.body.getReader();
@@ -444,15 +504,16 @@
         }
       }
       consume(buf + decoder.decode());
-      if (!terminal) throw new Error("Przerwano połączenie przed końcem transkrypcji.");
+      if (!terminal) setError("Coś poszło nie tak: Przerwano połączenie przed końcem transkrypcji.", "Something went wrong: the connection closed before transcription finished.");
     } catch (err) {
       if (controller.signal.aborted) {
-        setStatus("Anulowano. Whisper wraca pod kołdrę. 😴");
+        setStatus("Anulowano. Whisper wraca pod kołdrę. 😴", "Cancelled. Whisper is going back to bed. 😴");
       } else if (err instanceof TypeError) {
         // Network-level failure: the local server is gone (auto-stopped).
-        setError("Program chyba przysnął. 💤 Kliknij jego ikonę w Docku, żeby go obudzić, i spróbuj ponownie.");
+        setError("Program chyba przysnął. 💤 Kliknij jego ikonę w Docku, żeby go obudzić, i spróbuj ponownie.", "The app seems to have dozed off. 💤 Click its Dock icon to wake it up, then try again.");
       } else {
-        setError(`Coś poszło nie tak: ${err.message}`);
+        const [pl, en] = errorPair(err);
+        setError(`Coś poszło nie tak: ${pl}`, `Something went wrong: ${en}`);
       }
     } finally {
       controller.abort();
@@ -491,8 +552,8 @@
       ta.remove();
     }
     if (copied) {
-      els.copyBtn.textContent = "Skopiowano!";
-      setTimeout(() => { els.copyBtn.textContent = "Kopiuj"; }, 1600);
+      ui.bind(els.copyBtn, "Skopiowano!", "Copied!");
+      setTimeout(() => ui.bind(els.copyBtn, "Kopiuj", "Copy"), 1600);
     }
   });
 
@@ -517,8 +578,8 @@
   const title = $("app-title");
   let toastTimer = null;
 
-  function showToast(msg) {
-    toast.textContent = msg;
+  function showToast(pl, en) {
+    ui.bind(toast, pl, en);
     toast.hidden = false;
     toast.classList.remove("pop");
     void toast.offsetWidth;          // restart the animation
@@ -546,7 +607,7 @@
   }
 
   function martinIsTheBestSon() {
-    showToast("🏆 MARTIN TO NAJLEPSZY SYN 🏆 Potwierdza to ta całkowicie bezstronna strona.");
+    showToast("🏆 MARTIN TO NAJLEPSZY SYN 🏆 Potwierdza to ta całkowicie bezstronna strona.", "🏆 MARTIN IS THE BEST SON 🏆 This entirely impartial site confirms it.");
     confetti();
   }
 
@@ -566,9 +627,9 @@
       martinIsTheBestSon();
     } else if (typed.endsWith("wow")) {
       typed = "";
-      showToast("😍 Wow! Oto najmniejsza niespodzianka na tej stronie.");
+      showToast("😍 Wow! Oto najmniejsza niespodzianka na tej stronie.", "😍 Wow! This is the tiniest surprise on this page.");
     } else if (seq.endsWith(KONAMI.join(""))) {
-      showToast("🎮 Kod Konami! W nagrodę przypominamy: Martin to nadal najlepszy syn.");
+      showToast("🎮 Kod Konami! W nagrodę przypominamy: Martin to nadal najlepszy syn.", "🎮 Konami code! Your reward: a reminder that Martin is still the best son.");
       confetti();
     }
   });
@@ -590,9 +651,9 @@
   });
 
   // 3) For the curious who open the console.
-  console.log("%c🏆 MARTIN TO NAJLEPSZY SYN 🏆",
+  console.log("%c" + ui.text("🏆 MARTIN TO NAJLEPSZY SYN 🏆", "🏆 MARTIN IS THE BEST SON 🏆"),
               "font-size:18px; font-weight:bold;");
-  console.log("%c(Psst… wpisz „martin” w dowolnym miejscu, " +
-              "kliknij tytuł pięć razy albo wypróbuj kod Konami 😉)",
+  console.log("%c" + ui.text("(Psst… wpisz „martin” w dowolnym miejscu, kliknij tytuł pięć razy albo wypróbuj kod Konami 😉)",
+              "(Psst… type ‘martin’ anywhere, click the title five times or try the Konami code 😉)"),
               "color:#888; font-style:italic;");
 })();

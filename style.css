@@ -46,6 +46,9 @@ body {
 .transport, #recovery:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .transport .dropzone { width: auto; margin-left: auto; padding: 5px 12px; background: var(--face); box-shadow: var(--raised); border: 0; }
 #record-btn { font-weight: bold; }
+nav button::first-letter { text-decoration: underline; }
+#ui-language { padding: 2px 4px; font-size: 13px; }
+html:lang(en) #transcript:empty::before { content: 'Waiting for the first words…'; }
 #record-btn::before { content: '●'; color: #a62626; margin-right: 7px; }
 .transport:has(#record-live:not([hidden])) #record-btn::before { content: '■'; }
 #record-live { font: bold 14px monospace; background: #242432; color: #d2ec79; padding: 4px 8px; }
@@ -65,4 +68,8 @@ body {
 @media (max-height: 540px) {
   .tip, .hero :is(.kicker, p, .edition) { display: none; }
   .hero h1 { margin: 0; }
+}
+@media (max-width: 380px) and (max-height: 600px) {
+  .hero :is(.kicker, .edition) { display: none; }
+  .hero p { margin-bottom: 0; }
 }

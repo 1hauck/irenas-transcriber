@@ -5,19 +5,21 @@ window.LocalRecorder = (() => {
   const catalog = "irena:recordings:catalog";
   const key = id => `irena:recording:${id}`;
   const path = id => `/recordings/${encodeURIComponent(id)}`;
+  const localizedError = (pl, en) => Object.assign(new Error(window.uiLanguage.text(pl, en)), { messages: [pl, en] });
 
   async function request(url, options) {
     const r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(60000), ...options });
     if (!r.ok) {
       const body = await r.json().catch(() => ({}));
-      throw Object.assign(new Error(body.error || `Błąd serwera (${r.status})`), { status: r.status });
+      const error = body.error ? new Error(body.error) : localizedError(`Błąd serwera (${r.status})`, `Server error (${r.status})`);
+      throw Object.assign(error, { status: r.status });
     }
     return r;
   }
 
   async function finish(id) {
     const { name } = await (await request(`${path(id)}/finish`, { method: "POST", signal: undefined })).json();
-    if (!name) throw new Error("Serwer nie podał nazwy MP3.");
+    if (!name) throw localizedError("Serwer nie podał nazwy MP3.", "The server did not return an MP3 filename.");
     return { id, name };
   }
 
@@ -25,7 +27,7 @@ window.LocalRecorder = (() => {
   async function create() {
     return navigator.locks.request(catalog, async () => {
       const { id } = await (await request("/recordings", { method: "POST" })).json();
-      if (!id) throw new Error("Serwer nie podał identyfikatora nagrania.");
+      if (!id) throw localizedError("Serwer nie podał identyfikatora nagrania.", "The server did not return a recording ID.");
       return new Promise((resolve, reject) => {
         navigator.locks.request(key(id), () => new Promise(release => resolve({ id, release }))).catch(reject);
       });
@@ -43,7 +45,7 @@ window.LocalRecorder = (() => {
 
   async function recover(id) {
     return navigator.locks.request(key(id), { ifAvailable: true }, lock => {
-      if (!lock) throw new Error("Inna karta nadal używa tego nagrania.");
+      if (!lock) throw localizedError("Inna karta nadal używa tego nagrania.", "Another tab is still using this recording.");
       return finish(id);
     });
   }
@@ -84,7 +86,7 @@ window.LocalRecorder = (() => {
         if (rec.state !== "inactive") { rec.stop(); stopping(); }
       }
       const stopped = new Promise(resolve => { rec.onstop = resolve; });
-      rec.onerror = event => { failure = event.error || new Error("Błąd mikrofonu."); stop(); };
+      rec.onerror = event => { failure = event.error || localizedError("Błąd mikrofonu.", "Microphone error."); stop(); };
       rec.ondataavailable = ({ data }) => {
         if (!data.size || failure) return;
         const n = seq++;
@@ -94,7 +96,7 @@ window.LocalRecorder = (() => {
         }).catch(err => { failure = err; stop(); }).finally(() => { backlog--; });
         // Stop early rather than buffering an unbounded offline recording.
         if (backlog >= 3 && rec.state !== "inactive") {
-          warning = "Zatrzymano nagrywanie: zapis nie nadążał za mikrofonem.";
+          warning = ["Zatrzymano nagrywanie: zapis nie nadążał za mikrofonem.", "Recording stopped: audio could not be saved fast enough."];
           stop();
         }
       };
