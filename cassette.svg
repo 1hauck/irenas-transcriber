@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 230 145" shape-rendering="crispEdges" role="img" aria-labelledby="title">
+  <title id="title">Side A of a charcoal C-60 cassette with sunset stripes</title>
+  <defs>
+    <path id="body" d="M6 0h185v2h4v3h3v96h-2v4h-4v2H6v-2H2v-3H0V6h2V2h4z"/>
+    <g id="screw">
+      <path fill="#17161e" d="M-3-5h6v2h2v6H3v2h-6V3h-2v-6h2z"/>
+      <path fill="#a5a1a0" d="M-2-3h4v1h1v4H2v1h-4V2h-1v-4h1z"/>
+      <path fill="#35333d" d="M-2-1h1v-1h2v1h1v2H1v1h-2V1h-1z"/>
+    </g>
+    <g id="hub">
+      <path fill="#11131b" d="M-7-13H7v2h4v4h2V7h-2v4H7v2H-7v-2h-4V7h-2V-7h2v-4h4z"/>
+      <path fill="#a69f94" d="M-5-11H5v2h4v4h2V5H9v4H5v2H-5V9h-4V5h-2V-5h2v-4h4z"/>
+      <path fill="#fff1cc" d="M-5-10H5v2h3v3h2V4H8v3H5v2H-5V7h-3V4h-2v-9h2v-3h3z"/>
+      <path fill="#292935" d="M-3-7h6v3h2v-1h2v4H5v3h2v3H4v-1H2v3h-4V4h-2v1h-3V2h2v-3h-2v-4h2v1h2z"/>
+    </g>
+    <pattern id="ribs" width="4" height="4" patternUnits="userSpaceOnUse"><path fill="#515059" d="M0 0h2v4H0z"/></pattern>
+  </defs>
+  <g transform="matrix(1 -.105 .115 1 6 23)">
+    <use xlink:href="#body" x="7" y="13" fill="#120e21"/>
+    <use xlink:href="#body" x="3" y="7" fill="#191923"/>
+    <use xlink:href="#body" x="2" y="4" fill="#494651"/>
+    <use xlink:href="#body" fill="#686671"/>
+    <path fill="#32323c" d="M6 2h184v2h4v3h2v93h-3v3H5v-2H2V7h2V4h2z"/>
+    <path fill="#87838b" d="M13 2h169v1H13zM2 17h1v71H2z"/>
+    <path fill="#191a23" d="M17 7h164v2h5v4h2v61h-3v4H14v-3h-4V13h3V9h4z"/>
+    <path fill="#ecdab4" d="M17 9h163v2h4v3h2v58h-3v3H16v-2h-4V15h2v-4h3z"/>
+    <path fill="#ffedc8" d="M18 10h160v2H18z"/>
+    <path fill="#333039" d="M18 15h15v13H18zM39 18h73v1H39zM39 24h57v1H39z"/>
+    <path fill="#ffebc1" d="M22 25v-6h2v-2h3v2h2v6h-2v-2h-3v2zm2-4h3v-2h-3z" fill-rule="evenodd"/>
+    <!-- Block lettering stays independent of installed fonts. -->
+    <path fill="#3a3137" transform="translate(146 16)" d="M0 0h6v2H2v5h4v2H0zM8 4h4v2H8zM14 0h6v2h-4v1h4v6h-6zm2 5v2h2V5zM22 0h6v9h-6zm2 2v5h2V2z" fill-rule="evenodd"/>
+    <path fill="#af353a" d="M12 31h174v11H12z"/>
+    <path fill="#e45138" d="M12 42h174v10H12z"/>
+    <path fill="#f58940" d="M12 52h174v9H12z"/>
+    <path fill="#ecaa55" d="M12 63h174v3H12z"/>
+    <path fill="#4a4041" d="M43 29h112v2h4v4h2v23h-2v4h-4v2H43v-2h-4v-4h-2V35h2v-4h4z"/>
+    <path fill="#1c1c24" d="M44 32h110v2h4v24h-4v3H44v-3h-4V35h4z"/>
+    <path fill="#774b3f" d="M46 34h32v3h4v5h2v10h-2v5h-4v2H46zM135 34h16v25h-16v-4h-4V39h4z"/>
+    <path fill="#4d3735" d="M70 34h4v4h4v5h2v8h-2v5h-4v3h-4v-3h4v-5h2v-8h-2v-5h-4z"/>
+    <path fill="#454652" d="M84 37h43v18H84z"/>
+    <path fill="#72717a" d="M85 38h40v2H85z"/>
+    <path fill="#c3b8a4" d="M88 49h1v4h-1zM96 51h1v2h-1zM104 48h1v5h-1zM112 51h1v2h-1zM120 49h1v4h-1z"/>
+    <use xlink:href="#hub" x="57" y="46"/><use xlink:href="#hub" x="142" y="46"/>
+    <path fill="url(#ribs)" d="M17 82h31v7H17zM151 82h31v7h-31z"/>
+    <path fill="#66636b" d="M56 81h86l10 23H46z"/>
+    <path fill="#41414b" d="M57 84h83l8 20H49z"/>
+    <path fill="#181921" d="M55 97h2v-2h5v2h2v5h-2v1h-5v-1h-2zM134 97h2v-2h5v2h2v5h-2v1h-5v-1h-2zM72 96h7v5h-7zM118 96h7v5h-7z"/>
+    <path fill="#908b91" d="M57 95h5v1h-5zM136 95h5v1h-5zM73 95h6v1h-6zM119 95h6v1h-6z"/>
+    <use xlink:href="#screw" x="7" y="8"/><use xlink:href="#screw" x="191" y="8"/>
+    <use xlink:href="#screw" x="8" y="97"/><use xlink:href="#screw" x="190" y="97"/><use xlink:href="#screw" x="99" y="91"/>
+    <path fill="#11121b" d="M55 107h24v3H55zM89 107h21v5H89zM120 107h23v3h-23z"/>
+  </g>
+</svg>

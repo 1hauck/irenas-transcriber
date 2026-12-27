@@ -30,8 +30,8 @@ try:
     import mlx_whisper
     import numpy as np
 except ImportError as exc:
-    print(f"[ERROR] Missing libraries ({exc}).")
-    print("Double-click setup.command first to install them.")
+    print(f"[BŁĄD] Brakuje bibliotek ({exc}).")
+    print("Kliknij dwukrotnie setup.command, żeby je zainstalować.")
     sys.exit(1)
 
 APP_DIR = Path(__file__).resolve().parent
@@ -47,6 +47,7 @@ STATIC_FILES = {
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "application/javascript; charset=utf-8"),
+    "/cassette.svg": ("cassette.svg", "image/svg+xml"),
 }
 
 LANGUAGES = {"auto": None, "en": "en", "pl": "pl"}
@@ -85,7 +86,7 @@ def decode_to_wav(src: Path, dst: Path) -> None:
     """Decode any audio file to 16 kHz mono 16-bit WAV using ffmpeg."""
     if not FFMPEG:
         raise RuntimeError(
-            "ffmpeg was not found. Install it once with: brew install ffmpeg")
+            "Brak ffmpeg. W Terminalu wpisz: brew install ffmpeg")
     cmd = [
         FFMPEG, "-hide_banner", "-loglevel", "error", "-y",
         "-i", str(src),
@@ -96,7 +97,7 @@ def decode_to_wav(src: Path, dst: Path) -> None:
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
         detail = (proc.stderr or "").strip()[-300:]
-        raise RuntimeError(f"Could not decode this file with ffmpeg. {detail}")
+        raise RuntimeError(f"ffmpeg nie zdołał odczytać tego pliku. {detail}")
 
 
 class Job:
@@ -182,7 +183,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = (APP_DIR / fname).read_bytes()
         except FileNotFoundError:
-            self._send_json(404, {"error": "not found"})
+            self._send_json(404, {"error": "Nie znaleziono pliku."})
             return
         self._send_bytes(200, body, ctype)
 
@@ -201,7 +202,7 @@ class Handler(BaseHTTPRequestHandler):
                 "busy": JOB.active,
             })
         else:
-            self._send_json(404, {"error": "not found"})
+            self._send_json(404, {"error": "Nie ma takiego adresu."})
 
     # -------------------------------------------------- POST
     def do_POST(self) -> None:
@@ -214,8 +215,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/transcribe":
             if not JOB.begin():
                 self._send_json(
-                    409, {"error": "Easy \u2014 one transcription at a time! "
-                                   "Cancel the running one first, then try again."})
+                    409, {"error": "Po kolei! Już spisuję jedno nagranie. "
+                                   "Najpierw anuluj trwającą transkrypcję i spróbuj ponownie."})
                 return
             try:
                 self._handle_transcribe()
@@ -225,7 +226,7 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 JOB.end()
             return
-        self._send_json(404, {"error": "not found"})
+        self._send_json(404, {"error": "Nie ma takiego adresu."})
 
     # -------------------------------------------------- streaming transcription
     def _emit(self, obj: dict) -> None:
@@ -235,24 +236,24 @@ class Handler(BaseHTTPRequestHandler):
     def _handle_transcribe(self) -> None:
         lang_hdr = self.headers.get("X-Language", "auto") or "auto"
         if lang_hdr not in LANGUAGES:
-            self._send_json(400, {"error": f"unsupported language: {lang_hdr}"})
+            self._send_json(400, {"error": f"Nieobsługiwany język: {lang_hdr}"})
             return
         language = LANGUAGES[lang_hdr]
 
         if not model_ready():
             self._send_json(
-                503, {"error": "Model not found. Have you met setup.command? "
-                               "Double-click it (once) and you're set."})
+                503, {"error": "Brakuje modelu. Kliknij dwukrotnie setup.command, "
+                               "a instalator zajmie się resztą."})
             return
         if not FFMPEG:
             self._send_json(
-                503, {"error": "ffmpeg was not found. Install it once with: "
+                503, {"error": "Brak ffmpeg. W Terminalu wpisz: "
                                "brew install ffmpeg"})
             return
 
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0:
-            self._send_json(400, {"error": "empty upload"})
+            self._send_json(400, {"error": "Przesłany plik jest pusty."})
             return
 
         # 200 OK - NDJSON stream, delimited by connection close.
@@ -273,11 +274,11 @@ class Handler(BaseHTTPRequestHandler):
                     while remaining > 0:
                         block = self.rfile.read(min(1 << 20, remaining))
                         if not block:
-                            raise RuntimeError("upload interrupted")
+                            raise RuntimeError("Przerwano przesyłanie pliku.")
                         f.write(block)
                         remaining -= len(block)
 
-                self._emit({"type": "status", "message": "Untangling the audio\u2026"})
+                self._emit({"type": "status", "message": "Rozplątuję dźwięki…"})
 
                 wav = td / "audio.wav"
                 decode_to_wav(src, wav)
@@ -286,7 +287,7 @@ class Handler(BaseHTTPRequestHandler):
                     rate, n_frames = wf.getframerate(), wf.getnframes()
                     duration = n_frames / rate
                     if duration < 0.05:
-                        raise RuntimeError("No audio found in this file.")
+                        raise RuntimeError("W tym pliku nie ma nagrania.")
 
                     total = max(1, math.ceil(duration / CHUNK_SECONDS))
                     self._emit({"type": "start",
@@ -302,8 +303,7 @@ class Handler(BaseHTTPRequestHandler):
                             return
                         if i == 0:
                             self._emit({"type": "status",
-                                        "message": "Waking up Whisper\u2026 "
-                                                   "(she's a heavy sleeper)"})
+                                        "message": "Budzę Whisper… Ma mocny sen."})
                         t0 = time.time()
 
                         wf.setpos(i * chunk_frames)
@@ -355,8 +355,8 @@ def idle_watchdog(httpd: ThreadingHTTPServer) -> None:
         if JOB.active:
             continue  # a transcription is running - stay awake
         if ACTIVITY.seconds_idle() >= IDLE_TIMEOUT:
-            print(f"Nothing to do for {IDLE_TIMEOUT / 60:.0f} min - "
-                  "stopping. Click the app icon to start again.")
+            print(f"Od {IDLE_TIMEOUT / 60:.0f} min cisza, więc pora na drzemkę. "
+                  "Kliknij ikonę aplikacji, żeby mnie obudzić.")
             httpd.shutdown()
             return
 
@@ -380,10 +380,10 @@ def try_self_update() -> bool:
     except FileNotFoundError:
         return False  # git not installed
     except subprocess.TimeoutExpired:
-        print("self-update: timed out (offline?) - using current version")
+        print("Aktualizacja: minął czas oczekiwania. Zostaję przy obecnej wersji.")
         return False
     if proc.returncode != 0:
-        print("self-update: pull failed - using current version")
+        print("Aktualizacja: pobieranie się nie udało. Zostaję przy obecnej wersji.")
         return False
     return "Already up to date" not in (proc.stdout or "")
 
@@ -407,7 +407,7 @@ def main() -> None:
     if "--no-update" not in sys.argv and try_self_update():
         # New code just landed: restart so THIS launch runs the new version
         # (the running process still holds the old code in memory).
-        print("self-update: new code pulled - restarting with it...")
+        print("Aktualizacja pobrana. Uruchamiam nową wersję…")
         os.execv(sys.executable,
                  [sys.executable, os.path.abspath(__file__)]
                  + sys.argv[1:] + ["--no-update"])
@@ -415,19 +415,19 @@ def main() -> None:
     try:
         httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     except OSError:
-        print(f"Port {port} is already in use.")
-        print("The Transcriber is probably already running - check your")
-        print("browser tabs, or close the old Terminal window first.")
+        print(f"Port {port} jest już zajęty.")
+        print("Program pewnie już działa. Sprawdź karty przeglądarki")
+        print("albo najpierw zamknij poprzednie okno Terminala.")
         sys.exit(1)
 
     url = f"http://127.0.0.1:{port}"
-    print("Irena's Transcriber")
-    print(f"  running at  {url}")
-    print(f"  model:      {'whisper-medium (ready)' if model_ready() else 'NOT FOUND - run setup.command'}")
-    print(f"  ffmpeg:     {FFMPEG or 'NOT FOUND - brew install ffmpeg'}")
-    print("  fun fact:   Martin is the best son")
-    print(f"  auto-stop:  after {IDLE_TIMEOUT / 60:.0f} min of doing nothing")
-    print("  press Ctrl+C (or close this window) to stop")
+    print("Transkrypcje Ireny")
+    print(f"  adres:        {url}")
+    print(f"  model:        {'whisper-medium (gotowy)' if model_ready() else 'brak; uruchom setup.command'}")
+    print(f"  ffmpeg:       {FFMPEG or 'brak; wpisz: brew install ffmpeg'}")
+    print("  ciekawostka:  Martin to najlepszy syn")
+    print(f"  drzemka:      po {IDLE_TIMEOUT / 60:.0f} min bezczynności")
+    print("  Aby zakończyć, naciśnij Ctrl+C albo zamknij to okno.")
     print()
 
     if not no_browser:
@@ -443,7 +443,7 @@ def main() -> None:
         pass
     finally:
         httpd.server_close()
-        print("Stopped. (Click the app icon any time to start again.)")
+        print("Koniec pracy. Kliknij ikonę aplikacji, kiedy zechcesz wrócić.")
 
 
 if __name__ == "__main__":

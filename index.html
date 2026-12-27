@@ -1,80 +1,27 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Irena's Transcriber</title>
-  <link rel="stylesheet" href="style.css">
-</head>
+<html lang="pl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Magnetofon Ireny 95</title><link rel="stylesheet" href="style.css"></head>
 <body>
-<main class="wrap">
-
-  <header>
-    <h1 id="app-title" title="psst&hellip; click me five times &#128064;">Irena's Transcriber</h1>
-    <p class="subtitle">Whisper lives on this Mac &middot; even the wifi can&rsquo;t eavesdrop &middot; 100% offline</p>
-    <p id="model-status" class="model-status">
-      <span class="dot"></span>
-      <span id="model-status-text">Checking model&hellip;</span>
-    </p>
-  </header>
-
-  <div id="offline-banner" class="banner" hidden>
-    <span id="banner-text"></span>
-  </div>
-
-  <section class="card">
-    <div id="dropzone" class="dropzone" tabindex="0" role="button"
-         aria-label="Choose an audio file">
-      <p class="dz-main">Drop an audio file here</p>
-      <p class="dz-sub">MP3, M4A, WAV&hellip; up to ~2 hours &mdash; it won&rsquo;t bite &#127908;</p>
-      <button type="button" class="btn browse-btn">Browse files&hellip;</button>
-    </div>
-    <input type="file" id="file-input" class="offscreen-input"
-           accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg,.flac,.wma">
-    <div id="file-info" class="file-info" hidden>
-      <span id="file-name" class="file-name"></span>
-      <span id="file-meta" class="file-meta"></span>
-      <button id="clear-file" class="link-btn" type="button">change</button>
-    </div>
-  </section>
-
-  <section class="card">
-    <div class="row">
-      <label for="language">Language</label>
-      <select id="language" title="Picking the language explicitly is slightly faster and more reliable">
-        <option value="auto" selected>Auto-detect</option>
-        <option value="en">English</option>
-        <option value="pl">Polish</option>
-      </select>
-      <span class="spacer"></span>
-      <button id="transcribe-btn" class="btn primary" disabled>Transcribe</button>
-      <button id="cancel-btn" class="btn" hidden>Cancel</button>
-    </div>
-
-    <div id="progress-wrap" class="progress-wrap" hidden>
-      <div class="bar"><div id="bar-fill" class="bar-fill"></div></div>
-      <div id="progress-text" class="progress-text"></div>
-    </div>
-
-    <div id="status" class="status" hidden></div>
-    <div id="error" class="error" hidden></div>
-  </section>
-
-  <section class="card" id="transcript-card" hidden>
-    <div class="row space">
-      <h2>Transcript</h2>
-      <div class="btn-pair">
-        <button id="copy-btn" class="btn" disabled>Copy</button>
-        <button id="download-btn" class="btn outline" disabled>Download .txt</button>
-      </div>
-    </div>
-    <div id="transcript" class="transcript" aria-live="polite"></div>
-  </section>
-
-  <div id="egg-toast" class="egg-toast" hidden></div>
-
-  <footer>Made with &#128153; on this Mac &mdash; no accounts, no cloud, no telemetry, no drama.</footer>
-</main>
-<script src="app.js"></script>
-</body>
-</html>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="pc" viewBox="0 0 32 32"><path fill="#242235" d="M5 1h22v20h-8v3h9l3 6H1l3-6h9v-3H5z"/><path fill="#dddccf" d="M5 1h20v18H5zM4 24h22l2 4H3z"/><path fill="#838483" d="M7 3h16v14H7zM14 19h4v5h-4z"/><path fill="#14456c" d="M9 5h13v10H9z"/><path fill="#4bc4d4" d="M9 5h13v2H11v6H9z"/><path stroke="#727471" stroke-dasharray="2 1" d="M6 26h16"/></symbol>
+<symbol id="folder" viewBox="0 0 32 32"><path fill="#34291b" d="M1 6h12l3 3h13v7h3l-4 12H1z"/><path fill="#ffd843" d="M2 7h10l4 4h12v5H6L3 24z"/><path fill="#fff2aa" d="M2 7h10v2H4v13H2zM6 15h25v2H6z"/><path fill="#eeb923" d="M7 17h23l-3 9H4z"/></symbol>
+<symbol id="note" viewBox="0 0 32 32"><path fill="#272331" d="M4 2h17l7 7v21H4z"/><path fill="#fffce8" d="M5 3h15v8h7v18H5z"/><path fill="#9a9f9b" d="M21 4l5 6h-5zM8 14h15v1H8zM8 18h13v1H8zM8 22h15v1H8z"/></symbol>
+</defs></svg>
+<aside class="desktop" aria-hidden="true"><div><svg><use href="#pc"/></svg>Mój komputer</div><div><svg><use href="#folder"/></svg>Moje kasety</div><div><svg><use href="#note"/></svg>Czytaj mnie.txt</div></aside>
+<main class="window" id="okno">
+<div class="titlebar"><svg><use href="#pc"/></svg><b>Magnetofon Ireny 95</b><span class="caption" aria-hidden="true">▰ ▣</span></div>
+<nav><button id="open-file"><u>P</u>lik</button><button id="help"><u>P</u>omoc</button><small>IRENA.EXE</small></nav>
+<div class="body">
+<header class="hero"><div><span class="kicker">● &nbsp; ZAKŁAD USŁUG DŹWIĘKOWYCH</span><h1 id="app-title" title="Kliknij pięć razy…">Magnetofon Ireny <i>95</i></h1><p>Ty mówisz. Irena pisze.</p><span class="edition">WYDANIE DOMOWE &nbsp; // &nbsp; PL</span></div><img src="cassette.svg" alt="" class="tape"></header>
+<div id="offline-banner" class="banner" hidden><span id="banner-text"></span></div>
+<fieldset><legend><b>01</b> Nagranie źródłowe</legend>
+<button id="dropzone" class="dropzone" type="button"><svg><use href="#folder"/></svg><strong>Przeciągnij tutaj plik audio</strong><small>MP3, M4A, WAV i inne · do ok. 2 godzin</small><span class="btn">Wybierz plik…</span></button>
+<input type="file" id="file-input" hidden accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg,.flac,.wma"><div id="file-info" hidden><strong id="file-name"></strong> <span id="file-meta"></span> <button id="clear-file">Usuń</button></div></fieldset>
+<fieldset><legend><b>02</b> Pulpit sterowania</legend><div class="row"><label for="language">Język nagrania</label><select id="language"><option value="auto">Wykryj automatycznie</option><option value="pl">Polski</option><option value="en">Angielski</option></select><button id="transcribe-btn" disabled>Transkrybuj</button><button id="cancel-btn" hidden>Anuluj</button></div>
+<div id="progress-wrap" hidden><div class="bar"><div id="bar-fill"></div></div><div id="progress-text"></div></div><div id="status" role="status" hidden></div><div id="error" role="alert" hidden></div></fieldset>
+<fieldset id="transcript-card" hidden><legend><b>03</b> Transkrypcja</legend><div id="transcript" aria-live="polite"></div><button id="copy-btn" disabled>Kopiuj</button> <button id="download-btn" disabled>Zapisz .txt</button></fieldset>
+<div class="tip"><span aria-hidden="true">☞</span><div><b>Porada pani Ireny</b><br>Nie przewijaj kasety ołówkiem. Tu wystarczy kliknąć.</div></div>
+</div><footer><span id="model-status"><i class="dot"></i><span id="model-status-text">Sprawdzanie modelu…</span></span><span>100% LOKALNIE</span></footer></main>
+<div class="taskbar"><details><summary><i class="flag"></i> Start</summary><div class="startmenu"><b>Programy</b><a href="#okno">Magnetofon Ireny 95</a></div></details><a href="#okno" class="task"><svg><use href="#pc"/></svg> Magnetofon Ireny 95</a><div class="tray">PL <time></time></div></div>
+<dialog id="manual"><b>Instrukcja obsługi</b><p>Wybierz nagranie, ustaw język i kliknij „Transkrybuj”. Gotowy tekst możesz skopiować lub zapisać jako plik .txt. Nagranie zostaje na tym komputerze.</p><form method="dialog"><button>Rozumiem</button></form></dialog>
+<div id="egg-toast" role="status" hidden></div><script src="app.js"></script></body></html>

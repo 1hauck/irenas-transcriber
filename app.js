@@ -3,6 +3,12 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
+  $("open-file").onclick = () => { if (!running) $("file-input").click(); };
+  $("help").onclick = () => $("manual").showModal();
+  const clock = document.querySelector(".tray time");
+  function updateClock() { clock.textContent = new Date().toLocaleTimeString("pl-PL", {hour: "2-digit", minute: "2-digit"}); }
+  updateClock();
+  setInterval(updateClock, 10000);
 
   const els = {
     dropzone: $("dropzone"),
@@ -37,8 +43,8 @@
 
   /* ---------------- formatting ---------------- */
   function fmtBytes(n) {
-    if (n >= 1e9) return (n / 1e9).toFixed(2) + " GB";
-    if (n >= 1e6) return (n / 1e6).toFixed(1) + " MB";
+    if (n >= 1e9) return (n / 1e9).toFixed(2).replace(".", ",") + " GB";
+    if (n >= 1e6) return (n / 1e6).toFixed(1).replace(".", ",") + " MB";
     return Math.round(n / 1e3) + " KB";
   }
 
@@ -54,18 +60,18 @@
   }
 
   function fmtEta(sec) {
-    if (!isFinite(sec) || sec <= 0) return "estimating\u2026";
-    if (sec < 90) return `~${Math.ceil(sec)} s left`;
-    return `~${Math.ceil(sec / 60)} min left`;
+    if (!isFinite(sec) || sec <= 0) return "szacuję czas…";
+    if (sec < 90) return `jeszcze ok. ${Math.ceil(sec)} s`;
+    return `jeszcze ok. ${Math.ceil(sec / 60)} min`;
   }
 
   /* ---------------- flavor text ---------------- */
   const DONE_QUIPS = [
-    "Faster than Martin doing the dishes \ud83c\udfc6",
-    "Not one byte left this Mac. The cloud is furious \u2601\ufe0f",
-    "Whisper earned her nap \ud83d\ude34",
-    "Gotowe! \u26a1 That's Polish for \u201cdone\u201d.",
-    "No subscriptions were harmed in the making of this transcript \ud83d\udc9b",
+    "Szybciej niż Martin przy zmywaniu! 🏆",
+    "Ani bajt nie opuścił tego Maca. Chmura się boczy. ☁️",
+    "Whisper zasłużyła na drzemkę. 😴",
+    "No i już! ⚡ Nawet czajnik nie zdążył zagwizdać.",
+    "Podczas spisywania nie ucierpiał żaden abonament. 💛",
   ];
   let quipIdx = 0;
   function nextQuip() {
@@ -88,7 +94,8 @@
   function setRunningUI(on) {
     running = on;
     els.transcribeBtn.disabled = on || !file;
-    els.transcribeBtn.textContent = on ? "Transcribing\u2026" : "Transcribe";
+    els.transcribeBtn.textContent = on ? "Spisuję…" : "Transkrybuj";
+    els.clearFile.disabled = on;
     els.cancelBtn.hidden = !on;
     els.dropzone.classList.toggle("disabled", on);
     els.language.disabled = on;
@@ -100,8 +107,8 @@
     els.barFill.style.width = pct + "%";
     const elapsed = (Date.now() - startedAt) / 1000;
     els.progressText.textContent =
-      `chunk ${prog.done}/${prog.total} \u00b7 ${pct}% \u00b7 ` +
-      `elapsed ${fmtDur(elapsed)} \u00b7 ${fmtEta(prog.eta)}`;
+      `Fragmenty: ${prog.done}/${prog.total} · ${pct}% · ` +
+      `czas: ${fmtDur(elapsed)}` + (prog.done < prog.total ? ` · ${fmtEta(prog.eta)}` : "");
   }
 
   /* ---------------- startup banner ---------------- */
@@ -113,10 +120,9 @@
   }
   if (location.protocol === "file:") {
     showBanner(
-      "This page was opened straight from the folder. To actually transcribe, " +
-      "double-click start.command - it starts the Transcriber and opens this " +
-      "page properly. (The address it opens, 127.0.0.1, is just this Mac " +
-      "talking to itself - nothing goes online.)");
+      "Ta strona jest otwarta prosto z folderu. Żeby spisać nagranie, " +
+      "kliknij dwukrotnie start.command. Program sam otworzy stronę pod adresem " +
+      "127.0.0.1. To tylko Twój Mac rozmawia ze sobą. Nic nie trafia do internetu.");
   }
 
   /* ---------------- model status ---------------- */
@@ -127,25 +133,30 @@
       els.modelStatus.classList.toggle("ok", ok);
       els.modelStatus.classList.toggle("bad", !ok);
       els.modelStatusText.textContent = ok
-        ? "Whisper is awake \u00b7 fully offline \ud83e\udd2b"
+        ? "Whisper już nie śpi · działa bez internetu 🤫"
         : s.ffmpeg === false
-          ? "ffmpeg missing \u2014 run: brew install ffmpeg"
-          : "Model missing \u2014 double-click setup.command first";
+          ? "Brak ffmpeg. W Terminalu wpisz: brew install ffmpeg"
+          : "Brak modelu. Najpierw kliknij dwukrotnie setup.command.";
     })
     .catch(() => {
       els.modelStatus.classList.add("bad");
-      els.modelStatusText.textContent = "Local server not reachable";
+      els.modelStatusText.textContent = "Lokalny serwer nie odpowiada";
     });
 
   /* ---------------- file picking ---------------- */
-  function setFile(f) {
-    file = f;
+  function resetOutput() {
     paragraphs = [];
     els.transcript.innerHTML = "";
     els.transcriptCard.hidden = true;
     els.copyBtn.disabled = true;
+    els.copyBtn.textContent = "Kopiuj";
     els.downloadBtn.disabled = true;
     els.progressWrap.hidden = true;
+  }
+
+  function setFile(f) {
+    file = f;
+    resetOutput();
     setStatus("");
     setError("");
     els.fileInfo.hidden = false;
@@ -252,18 +263,18 @@
         prog.done = prog.total;
         renderProgress();
         setStatus(
-          `Done \u2014 ${fmtDur(ev.duration)} of audio in ${fmtDur(ev.elapsed)}. ` +
+          `Gotowe! Długość nagrania: ${fmtDur(ev.duration)}, czas spisywania: ${fmtDur(ev.elapsed)}. ` +
           nextQuip());
         break;
 
       case "cancelled":
         stopTimer();
-        setStatus("Cancelled. Whisper went back to sleep \ud83d\ude34");
+        setStatus("Anulowano. Whisper wraca pod kołdrę. 😴");
         break;
 
       case "error":
         stopTimer();
-        setError(ev.message || "Unknown server error");
+        setError(ev.message || "Nieznany błąd serwera");
         break;
     }
   }
@@ -271,8 +282,8 @@
   async function start() {
     if (!file || running) return;
     setRunningUI(true);
-    setStatus("Sending it to 127.0.0.1 \u2014 the most trustworthy server in the house\u2026");
-    paragraphs = [];
+    resetOutput();
+    setStatus("Wysyłam nagranie na 127.0.0.1. To serwer godny zaufania: mieszka w Twoim Macu.");
     controller = new AbortController();
 
     try {
@@ -287,7 +298,7 @@
       });
 
       if (!res.ok || !res.body) {
-        let msg = `server error ${res.status}`;
+        let msg = `Błąd serwera (${res.status})`;
         try { msg = (await res.json()).error || msg; } catch { /* keep default */ }
         throw new Error(msg);
       }
@@ -307,20 +318,18 @@
           try {
             handleEvent(JSON.parse(line));
           } catch (e) {
-            console.warn("skipped malformed event line", line, e);
+            console.warn("Pominięto nieprawidłowy wpis w strumieniu zdarzeń", line, e);
           }
         }
       }
     } catch (err) {
       if (err.name === "AbortError") {
-        setStatus("Cancelled. Whisper went back to sleep \ud83d\ude34");
+        setStatus("Anulowano. Whisper wraca pod kołdrę. 😴");
       } else if (err instanceof TypeError) {
         // Network-level failure: the local server is gone (auto-stopped).
-        setError("The Transcriber went to sleep \ud83d\udca4 " +
-                 "\u2014 click its icon in the Dock to wake it, " +
-                 "then try again.");
+        setError("Program chyba przysnął. 💤 Kliknij jego ikonę w Docku, żeby go obudzić, i spróbuj ponownie.");
       } else {
-        setError(`Something went wrong: ${err.message}`);
+        setError(`Coś poszło nie tak: ${err.message}`);
       }
       try { await fetch("cancel", { method: "POST" }); } catch { /* ignore */ }
     } finally {
@@ -357,15 +366,15 @@
       ta.remove();
     }
     if (copied) {
-      els.copyBtn.textContent = "Copied!";
-      setTimeout(() => { els.copyBtn.textContent = "Copy"; }, 1600);
+      els.copyBtn.textContent = "Skopiowano!";
+      setTimeout(() => { els.copyBtn.textContent = "Kopiuj"; }, 1600);
     }
   });
 
   els.downloadBtn.addEventListener("click", () => {
     const text = fullText();
     if (!text || !file) return;
-    const base = file.name.replace(/\.[^.]+$/, "") || "transcript";
+    const base = file.name.replace(/\.[^.]+$/, "") || "transkrypcja";
     const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -411,8 +420,7 @@
   }
 
   function martinIsTheBestSon() {
-    showToast("\ud83c\udfc6 MARTIN IS THE BEST SON \ud83c\udfc6 " +
-              "\u2014 a totally unbiased fact, certified by this website.");
+    showToast("🏆 MARTIN TO NAJLEPSZY SYN 🏆 Potwierdza to ta całkowicie bezstronna strona.");
     confetti();
   }
 
@@ -432,10 +440,9 @@
       martinIsTheBestSon();
     } else if (typed.endsWith("wow")) {
       typed = "";
-      showToast("\ud83d\ude0d wow! You found the tiniest easter egg on this page.");
+      showToast("😍 Wow! Oto najmniejsza niespodzianka na tej stronie.");
     } else if (seq.endsWith(KONAMI.join(""))) {
-      showToast("\ud83c\udfae Konami code! Your prize: " +
-                "Martin is still the best son.");
+      showToast("🎮 Kod Konami! W nagrodę przypominamy: Martin to nadal najlepszy syn.");
       confetti();
     }
   });
@@ -457,9 +464,9 @@
   });
 
   // 3) For the curious who open the console.
-  console.log("%c\ud83c\udfc6 MARTIN IS THE BEST SON \ud83c\udfc6",
+  console.log("%c🏆 MARTIN TO NAJLEPSZY SYN 🏆",
               "font-size:18px; font-weight:bold;");
-  console.log("%c(psst \u2014 try typing \u201cmartin\u201d anywhere, " +
-              "clicking the title five times, or the Konami code \ud83d\ude09)",
+  console.log("%c(Psst… wpisz „martin” w dowolnym miejscu, " +
+              "kliknij tytuł pięć razy albo wypróbuj kod Konami 😉)",
               "color:#888; font-style:italic;");
 })();
