@@ -389,6 +389,13 @@ def try_self_update() -> bool:
 
 
 def main() -> None:
+    # Make startup messages land in server.log immediately (stdout is
+    # block-buffered when redirected to a file).
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except Exception:
+        pass
+
     port = DEFAULT_PORT
     no_browser = "--no-browser" in sys.argv
     if "--port" in sys.argv:
