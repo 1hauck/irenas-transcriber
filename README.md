@@ -29,6 +29,22 @@ the Whisper model that's already on this Mac
 
 Close the Terminal window (or press Ctrl+C in it) to stop the app.
 
+### Record directly in Brave
+
+Click **Nagraj** and allow microphone access. The timer and level meter show
+that recording has started. Keep the tab open and the Mac awake; you can use
+other apps. Click **Zatrzymaj i transkrybuj** to save the MP3 and start local
+transcription. Play the audio on the page, or open the dated MP3 and matching
+TXT in `~/Documents/Irena`. **Wybierz plik…** still accepts existing files.
+
+The recorder sends short audio chunks to disk about every three seconds
+instead of holding the entire session in Brave. If recording is interrupted,
+relaunch the app and choose **Odzyskaj i transkrybuj**. Only chunks already
+saved can be recovered. Closing the tab or sleeping the Mac does not record
+in the background. Before a critical long session, test the microphone and
+complete a two-hour trial on the intended Mac, with free disk space for the
+recording and temporary transcription audio.
+
 ## Staying updated (automatic)
 
 The app is a git repo on GitHub (`1hauck/irenas-transcriber`). On every launch it

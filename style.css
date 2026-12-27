@@ -43,6 +43,16 @@ body {
   min-height: 7.5em;
 }
 #transcript { grid-column: 1 / -1; padding: 8px; }
+.transport, #recovery:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.transport .dropzone { width: auto; margin-left: auto; padding: 5px 12px; background: var(--face); box-shadow: var(--raised); border: 0; }
+#record-btn { font-weight: bold; }
+#record-btn::before { content: '●'; color: #a62626; margin-right: 7px; }
+.transport:has(#record-live:not([hidden])) #record-btn::before { content: '■'; }
+#record-live { font: bold 14px monospace; background: #242432; color: #d2ec79; padding: 4px 8px; }
+#record-meter { width: 55px; }
+#recovery { margin-top: 7px; }
+#recovery-select { min-width: 0; max-width: 100%; }
+#playback:not([hidden]) { display: block; width: 100%; height: 32px; margin-top: 4px; }
 .body:has(#transcript-card:not([hidden])) .tip { display: none; }
 .body:has(#file-info:not([hidden])) .dropzone { display: none; }
 @media (max-height: 720px) {

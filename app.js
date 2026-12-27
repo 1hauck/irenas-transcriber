@@ -34,6 +34,13 @@
   };
 
   let file = null;
+  let recording = null;
+  let captureBusy = false;
+  let stopCapture = null;
+  let previewURL = null;
+  const recorder = window.LocalRecorder;
+  const recordBtn = $("record-btn");
+  const recordLabel = recordBtn?.textContent;
   let controller = null;
   let running = false;
   let paragraphs = [];
@@ -93,10 +100,17 @@
 
   function setRunningUI(on) {
     running = on;
-    els.transcribeBtn.disabled = on || !file;
-    els.transcribeBtn.textContent = on ? "Spisuję…" : "Transkrybuj";
+    els.transcribeBtn.disabled = on || !(file || recording);
+    els.transcribeBtn.textContent = on && !captureBusy ? "Spisuję…" : "Transkrybuj";
     els.clearFile.disabled = on;
-    els.cancelBtn.hidden = !on;
+    els.cancelBtn.hidden = !on || captureBusy;
+    els.dropzone.disabled = on;
+    $("open-file").disabled = on;
+    if (recordBtn) {
+      recordBtn.disabled = !recorder?.supported() || (on && !stopCapture);
+      $("recover-btn").disabled = on;
+      $("recovery-select").disabled = on;
+    }
     els.dropzone.classList.toggle("disabled", on);
     els.language.disabled = on;
     if (on) setError("");
@@ -155,6 +169,9 @@
   }
 
   function setFile(f) {
+    if (running) return;
+    recording = null;
+    preview(f);
     file = f;
     resetOutput();
     setStatus("");
@@ -169,15 +186,19 @@
     const audio = new Audio();
     audio.preload = "metadata";
     audio.onloadedmetadata = () => {
-      els.fileMeta.textContent =
+      if (file === f) els.fileMeta.textContent =
         `${fmtBytes(f.size)} \u00b7 ${fmtDur(audio.duration)}`;
       URL.revokeObjectURL(url);
     };
+    audio.onerror = () => URL.revokeObjectURL(url);
     audio.src = url;
   }
 
   function clearFile() {
+    if (running) return;
     file = null;
+    recording = null;
+    preview(null);
     els.fileInfo.hidden = true;
     els.fileInput.value = "";
     els.transcribeBtn.disabled = true;
@@ -213,6 +234,104 @@
     if (f) setFile(f);
   });
   els.clearFile.addEventListener("click", clearFile);
+
+  function preview(source) {
+    const audio = $("playback");
+    if (!audio) return;
+    audio.pause();
+    audio.removeAttribute("src");
+    if (previewURL) URL.revokeObjectURL(previewURL);
+    previewURL = source instanceof Blob ? URL.createObjectURL(source) : null;
+    if (source) audio.src = previewURL || source;
+    audio.load();
+    audio.hidden = !source;
+    $("recording-note").hidden = true;
+  }
+
+  let listVersion = 0;
+  async function refreshRecovery() {
+    if (!recordBtn || !recorder || !navigator.locks) return;
+    const version = ++listVersion;
+    try {
+      const pending = await recorder.list();
+      if (version !== listVersion) return;
+      const select = $("recovery-select"), previous = select.value;
+      if (recording) {
+        const i = pending.findIndex(item => item.id === recording.id);
+        if (i !== -1) pending.splice(i, 1);
+      }
+      select.replaceChildren(...pending.map(({ id, name }) => new Option(name || id, id)));
+      if (pending.some(item => item.id === previous)) select.value = previous;
+      $("recovery").hidden = !pending.length;
+    } catch (err) {
+      if (!running && version === listVersion) setError(`Nie można pobrać listy nagrań: ${err.message}`);
+    }
+  }
+
+  async function selectRecording(recoverId) {
+    if (running) return;
+    let saved = false;
+    captureBusy = true;
+    setRunningUI(true);
+    $("playback").pause();
+    setStatus(recoverId ? "Odzyskuję nagranie…" : "Czekam na mikrofon…");
+    function stopping() {
+      stopCapture = null;
+      recordBtn.disabled = true;
+      $("record-live").hidden = true;
+      setStatus("Zapisuję nagranie…");
+    }
+    try {
+      const item = recoverId ? await recorder.recover(recoverId) : await recorder.capture({
+        live(stop) {
+          stopCapture = stop;
+          recordBtn.textContent = "Zatrzymaj i transkrybuj";
+          recordBtn.disabled = false;
+          $("record-time").textContent = fmtDur(0);
+          $("record-meter").value = 0;
+          $("record-live").hidden = false;
+          setStatus("Nagrywam…");
+        },
+        levels(seconds, rms) {
+          $("record-time").textContent = fmtDur(seconds);
+          $("record-meter").value = rms;
+        }, stopping,
+      });
+      file = null;
+      recording = item;
+      els.fileInput.value = "";
+      resetOutput();
+      els.fileInfo.hidden = false;
+      els.fileName.textContent = item.name;
+      els.fileMeta.textContent = "MP3";
+      preview(`${recorder.path(item.id)}/audio`);
+      $("recording-note").textContent = `${item.warning || ""} Nagranie MP3 zapisano w Dokumenty/Irena.`.trim();
+      $("recording-note").hidden = false;
+      saved = true;
+    } catch (err) {
+      setError(err.name === "NotAllowedError" ? "Brak dostępu do mikrofonu. Zezwól na mikrofon w Brave i w ustawieniach prywatności Maca." : `Nie udało się zapisać nagrania: ${err.message}. Zapisane fragmenty znajdziesz na liście odzyskiwania.`);
+    } finally {
+      stopCapture = null;
+      captureBusy = false;
+      recordBtn.textContent = recordLabel;
+      $("record-live").hidden = true;
+      setRunningUI(false);
+      refreshRecovery();
+    }
+    if (saved) await start();
+  }
+
+  if (recordBtn) {
+    setRunningUI(false);
+    if (!recorder?.supported()) recordBtn.title = "Nagrywanie wymaga obsługi WebM/Opus, mikrofonu i Web Locks.";
+    recordBtn.onclick = () => stopCapture ? stopCapture() : selectRecording();
+    $("recover-btn").onclick = () => {
+      const id = $("recovery-select").value;
+      if (id) selectRecording(id);
+    };
+    refreshRecovery();
+    window.addEventListener("focus", refreshRecovery);
+  }
 
   /* ---------------- streaming transcription ---------------- */
   function stopTimer() {
@@ -280,18 +399,18 @@
   }
 
   async function start() {
-    if (!file || running) return;
+    if (!(file || recording) || running) return;
     setRunningUI(true);
     resetOutput();
     setStatus("Wysyłam nagranie na 127.0.0.1. To serwer godny zaufania: mieszka w Twoim Macu.");
     controller = new AbortController();
 
     try {
-      const res = await fetch("transcribe", {
+      const res = await fetch(recording ? `${recorder.path(recording.id)}/transcribe` : "transcribe", {
         method: "POST",
         headers: {
           "X-Language": els.language.value,
-          "X-Filename": encodeURIComponent(file.name),
+          ...(file && { "X-Filename": encodeURIComponent(file.name) }),
         },
         body: file,
         signal: controller.signal,
@@ -306,6 +425,13 @@
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buf = "";
+      let terminal = false;
+      function consume(line) {
+        if (!line.trim()) return;
+        const event = JSON.parse(line);
+        handleEvent(event);
+        if (["done", "error", "cancelled"].includes(event.type)) terminal = true;
+      }
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
@@ -314,16 +440,13 @@
         while ((nl = buf.indexOf("\n")) >= 0) {
           const line = buf.slice(0, nl).trim();
           buf = buf.slice(nl + 1);
-          if (!line) continue;
-          try {
-            handleEvent(JSON.parse(line));
-          } catch (e) {
-            console.warn("Pominięto nieprawidłowy wpis w strumieniu zdarzeń", line, e);
-          }
+          consume(line);
         }
       }
+      consume(buf + decoder.decode());
+      if (!terminal) throw new Error("Przerwano połączenie przed końcem transkrypcji.");
     } catch (err) {
-      if (err.name === "AbortError") {
+      if (controller.signal.aborted) {
         setStatus("Anulowano. Whisper wraca pod kołdrę. 😴");
       } else if (err instanceof TypeError) {
         // Network-level failure: the local server is gone (auto-stopped).
@@ -331,10 +454,12 @@
       } else {
         setError(`Coś poszło nie tak: ${err.message}`);
       }
-      try { await fetch("cancel", { method: "POST" }); } catch { /* ignore */ }
     } finally {
+      controller.abort();
+      controller = null;
       stopTimer();
       setRunningUI(false);
+      if (recording) refreshRecovery();
     }
   }
 
@@ -342,7 +467,7 @@
 
   els.cancelBtn.addEventListener("click", () => {
     if (controller) controller.abort();
-    fetch("cancel", { method: "POST" }).catch(() => {});
+    // Disconnect only our stream. The legacy /cancel endpoint is process-wide.
   });
 
   /* ---------------- copy / download ---------------- */
@@ -373,8 +498,9 @@
 
   els.downloadBtn.addEventListener("click", () => {
     const text = fullText();
-    if (!text || !file) return;
-    const base = file.name.replace(/\.[^.]+$/, "") || "transkrypcja";
+    const source = recording || file;
+    if (!text || !source) return;
+    const base = source.name.replace(/\.[^.]+$/, "") || "transkrypcja";
     const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

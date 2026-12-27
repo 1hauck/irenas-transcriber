@@ -14,8 +14,10 @@
 <div class="body">
 <header class="hero"><div><span class="kicker">● &nbsp; ZAKŁAD USŁUG DŹWIĘKOWYCH</span><h1 id="app-title" title="Kliknij pięć razy…">Magnetofon Ireny <i>95</i></h1><p>Ty mówisz. Irena pisze.</p><span class="edition">WYDANIE DOMOWE &nbsp; // &nbsp; PL</span></div><img src="cassette.svg" alt="" class="tape"></header>
 <div id="offline-banner" class="banner" hidden><span id="banner-text"></span></div>
-<fieldset><legend><b>01</b> Nagranie źródłowe</legend>
-<button id="dropzone" class="dropzone" type="button"><svg><use href="#folder"/></svg><strong>Przeciągnij tutaj plik audio</strong><small>MP3, M4A, WAV i inne · do ok. 2 godzin</small><span class="btn">Wybierz plik…</span></button>
+<fieldset><legend><b>01</b> Magnetofon</legend>
+<div class="transport"><button id="record-btn" type="button">Nagraj</button><span id="record-live" hidden><time id="record-time">0:00</time> <meter id="record-meter" aria-label="Poziom mikrofonu" min="0" max="1" value="0"></meter></span><button id="dropzone" class="dropzone" type="button" title="Wybierz lub upuść plik audio">Wybierz plik…</button></div>
+<div id="recovery" hidden><label for="recovery-select">Nagrania do odzyskania</label> <select id="recovery-select"></select> <button id="recover-btn">Odzyskaj i transkrybuj</button></div>
+<small id="recording-note" role="status" hidden></small><audio id="playback" aria-label="Odtwórz nagranie" controls preload="metadata" hidden></audio>
 <input type="file" id="file-input" hidden accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg,.flac,.wma"><div id="file-info" hidden><strong id="file-name"></strong> <span id="file-meta"></span> <button id="clear-file">Usuń</button></div></fieldset>
 <fieldset><legend><b>02</b> Pulpit sterowania</legend><div class="row"><label for="language">Język nagrania</label><select id="language"><option value="auto">Wykryj automatycznie</option><option value="pl">Polski</option><option value="en">Angielski</option></select><button id="transcribe-btn" disabled>Transkrybuj</button><button id="cancel-btn" hidden>Anuluj</button></div>
 <div id="progress-wrap" hidden><div class="bar"><div id="bar-fill"></div></div><div id="progress-text"></div></div><div id="status" role="status" hidden></div><div id="error" role="alert" hidden></div></fieldset>
@@ -23,5 +25,5 @@
 <div class="tip"><span aria-hidden="true">☞</span><div><b>Porada pani Ireny</b><br>Nie przewijaj kasety ołówkiem. Tu wystarczy kliknąć.</div></div>
 </div><footer><span id="model-status"><i class="dot"></i><span id="model-status-text">Sprawdzanie modelu…</span></span><span>100% LOKALNIE</span></footer></main>
 <div class="taskbar"><details><summary><i class="flag"></i> Start</summary><div class="startmenu"><b>Programy</b><a href="#okno">Magnetofon Ireny 95</a></div></details><a href="#okno" class="task"><svg><use href="#pc"/></svg> Magnetofon Ireny 95</a><div class="tray">PL <time></time></div></div>
-<dialog id="manual"><b>Instrukcja obsługi</b><p>Wybierz nagranie, ustaw język i kliknij „Transkrybuj”. Gotowy tekst możesz skopiować lub zapisać jako plik .txt. Nagranie zostaje na tym komputerze.</p><form method="dialog"><button>Rozumiem</button></form></dialog>
-<div id="egg-toast" role="status" hidden></div><script src="app.js"></script></body></html>
+<dialog id="manual"><b>Instrukcja obsługi</b><p>Kliknij „Nagraj” i zezwól na użycie mikrofonu. Nie zamykaj karty ani nie usypiaj Maca. Po kliknięciu „Zatrzymaj i transkrybuj” nagranie MP3 i gotowy tekst znajdziesz w folderze Dokumenty/Irena.</p><p>Masz już nagranie? Kliknij „Wybierz plik…”, a następnie „Transkrybuj”.</p><form method="dialog"><button>Rozumiem</button></form></dialog>
+<div id="egg-toast" role="status" hidden></div><script src="recorder.js"></script><script src="app.js"></script></body></html>

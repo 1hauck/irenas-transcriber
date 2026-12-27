@@ -14,25 +14,28 @@ Run with:  .venv/bin/python server.py [--no-browser] [--port N]
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
 import time
-import urllib.parse
 import wave
 import webbrowser
+from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+import recording_store as store
 
 try:
     import mlx_whisper
     import numpy as np
-except ImportError as exc:
+except (ImportError, OSError) as exc:
+    mlx_whisper = None
     print(f"[BŁĄD] Brakuje bibliotek ({exc}).")
     print("Kliknij dwukrotnie setup.command, żeby je zainstalować.")
-    sys.exit(1)
 
 APP_DIR = Path(__file__).resolve().parent
 # Who launched us? If that process dies (e.g. the Automator app is quit),
@@ -50,6 +53,7 @@ STATIC_FILES = {
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "application/javascript; charset=utf-8"),
+    "/recorder.js": ("recorder.js", "application/javascript; charset=utf-8"),
     "/cassette.svg": ("cassette.svg", "image/svg+xml"),
     "/pierogi.svg": ("pierogi.svg", "image/svg+xml"),
 }
@@ -93,6 +97,8 @@ def decode_to_wav(src: Path, dst: Path) -> None:
             "Brak ffmpeg. W Terminalu wpisz: brew install ffmpeg")
     cmd = [
         FFMPEG, "-hide_banner", "-loglevel", "error", "-y",
+        "-nostdin", "-protocol_whitelist", "file", "-format_whitelist",
+        "mp3,wav,flac,ogg,matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,aac,aiff,asf,amr,caf,ac3",
         "-i", str(src),
         "-vn", "-ac", "1", "-ar", "16000",
         "-c:a", "pcm_s16le", "-f", "wav",
@@ -149,14 +155,11 @@ class Activity:
     def __init__(self) -> None:
         self.lock = threading.Lock()
         self.last = time.time()
-
-    def ping(self) -> None:
-        with self.lock:
-            self.last = time.time()
+        self.active = 0
 
     def seconds_idle(self) -> float:
         with self.lock:
-            return time.time() - self.last
+            return 0 if self.active else time.time() - self.last
 
 
 ACTIVITY = Activity()
@@ -166,6 +169,88 @@ class Handler(BaseHTTPRequestHandler):
     # HTTP/1.0: a response without Content-Length is delimited by closing
     # the connection, which is what lets us stream NDJSON lines live.
     protocol_version = "HTTP/1.0"
+    timeout = 60
+
+    def _dispatch(self, action):
+        port = self.server.server_port
+        allowed = {f'127.0.0.1:{port}', f'localhost:{port}'}
+        if port == 80:
+            allowed.update(('localhost', '127.0.0.1'))
+        hosts = self.headers.get_all('Host', [])
+        if (len(hosts) != 1 or hosts[0] not in allowed or
+                any(o != 'http://' + hosts[0] for o in self.headers.get_all('Origin', [])) or
+                self.headers.get('Sec-Fetch-Site') in ('cross-site', 'same-site')):
+            self._send_json(403, {'error': 'Local same-origin requests only'})
+            return
+        with ACTIVITY.lock:
+            ACTIVITY.active += 1
+        try:
+            if not self.path.startswith('/') or self.path.startswith('//'):
+                raise store.Problem(400, 'Invalid request target')
+            action()
+        except store.Problem as exc:
+            self._send_json(exc.status, {'error': str(exc)})
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except OSError as exc:
+            self.log_error('Recording operation failed: %s', exc)
+            self._send_json(500, {'error': 'Recording I/O failed'})
+        finally:
+            with ACTIVITY.lock:
+                ACTIVITY.active -= 1
+                ACTIVITY.last = time.time()
+
+    def do_GET(self):
+        self._dispatch(self._get)
+
+    def do_POST(self):
+        self._dispatch(self._post)
+
+    def _length(self):
+        lengths = self.headers.get_all('Content-Length', [])
+        if (self.headers.get('Transfer-Encoding') is not None or len(lengths) > 1 or
+                not re.fullmatch(r'[0-9]{1,16}', lengths[0] if lengths else '0')):
+            raise store.Problem(400, 'Invalid Content-Length')
+        return int(lengths[0]) if lengths else 0
+
+    def _audio_path(self, rid):
+        store.directories()
+        path = store.mp3(rid)
+        if not store.regular(path):
+            raise store.Problem(404, 'Finish the recording first')
+        return path
+
+    def _audio(self, rid):
+        with self._audio_path(rid).open('rb') as f:
+            size = os.fstat(f.fileno()).st_size
+            start, end = 0, size - 1
+            ranges = self.headers.get_all('Range', [])
+            if ranges:
+                m = re.fullmatch(r'bytes=([0-9]{0,18})-([0-9]{0,18})', ','.join(ranges))
+                if m and m[1]:
+                    start = int(m[1])
+                    if m[2]:
+                        end = min(end, int(m[2]))
+                elif m and m[2]:
+                    start = max(0, size - int(m[2]))
+                else:
+                    start = size
+                if start > end:
+                    self.send_response(416)
+                    self.send_header('Content-Range', f'bytes */{size}')
+                    self.send_header('Content-Length', '0')
+                    self.end_headers()
+                    return
+            self.send_response(206 if ranges else 200)
+            if ranges:
+                self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
+            self.send_header('Accept-Ranges', 'bytes')
+            self.send_header('Content-Type', 'audio/mpeg')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', str(end - start + 1))
+            self.end_headers()
+            f.seek(start)
+            store.copy_body(f, self.wfile, end - start + 1)
 
     # -------------------------------------------------- helpers
     def log_message(self, fmt, *args):
@@ -176,6 +261,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)
 
@@ -192,38 +279,61 @@ class Handler(BaseHTTPRequestHandler):
         self._send_bytes(200, body, ctype)
 
     # -------------------------------------------------- GET
-    def do_GET(self) -> None:
-        ACTIVITY.ping()
-        path = urllib.parse.urlparse(self.path).path
+    def _get(self) -> None:
+        path = self.path.partition('?')[0]
         if path in STATIC_FILES:
             fname, ctype = STATIC_FILES[path]
             self._send_static(fname, ctype)
         elif path == "/status":
             self._send_json(200, {
-                "ready": model_ready() and FFMPEG is not None,
+                "ready": mlx_whisper is not None and model_ready() and FFMPEG is not None,
                 "model": "whisper-medium",
                 "ffmpeg": FFMPEG is not None,
                 "busy": JOB.active,
             })
+        elif path == '/recordings':
+            self._send_json(200, {'pending': store.pending()})
+        elif match := re.fullmatch(rf'/recordings/({store.ID})/audio', path):
+            self._audio(match[1])
         else:
             self._send_json(404, {"error": "Nie ma takiego adresu."})
 
     # -------------------------------------------------- POST
-    def do_POST(self) -> None:
-        ACTIVITY.ping()
-        path = urllib.parse.urlparse(self.path).path
+    def _post(self) -> None:
+        path, _, query = self.path.partition('?')
+        length = self._length()
+        if path == '/recordings':
+            self._send_json(201, {'id': store.create()})
+            return
+        audio = None
+        match = re.fullmatch(rf'/recordings/({store.ID})/(chunk|finish|transcribe)', path)
+        if match:
+            rid, op = match.groups()
+            if op == 'chunk':
+                seq = re.fullmatch(r'seq=(0|[1-9][0-9]{0,9})', query)
+                if not seq or not length:
+                    raise store.Problem(400, 'Expected seq and nonempty binary chunk')
+                if length > 64 << 20:
+                    raise store.Problem(413, 'Chunk exceeds 64 MiB')
+                store.chunk(rid, int(seq[1]), self.rfile, length)
+                self._send_json(200, {'ok': True})
+                return
+            if op == 'finish':
+                self._send_json(200, {'name': store.finish(rid, FFMPEG)})
+                return
+            audio = self._audio_path(rid)
         if path == "/cancel":
             JOB.request_cancel()
             self._send_json(200, {"cancelled": True})
             return
-        if path == "/transcribe":
+        if audio or path == "/transcribe":
             if not JOB.begin():
                 self._send_json(
                     409, {"error": "Po kolei! Już spisuję jedno nagranie. "
                                    "Najpierw anuluj trwającą transkrypcję i spróbuj ponownie."})
                 return
             try:
-                self._handle_transcribe()
+                self._handle_transcribe(audio, length)
             except (BrokenPipeError, ConnectionResetError):
                 # The browser went away (cancel / closed tab): stop the job.
                 JOB.request_cancel()
@@ -237,14 +347,14 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write((json.dumps(obj) + "\n").encode())
         self.wfile.flush()
 
-    def _handle_transcribe(self) -> None:
+    def _handle_transcribe(self, saved_audio, length) -> None:
         lang_hdr = self.headers.get("X-Language", "auto") or "auto"
         if lang_hdr not in LANGUAGES:
             self._send_json(400, {"error": f"Nieobsługiwany język: {lang_hdr}"})
             return
         language = LANGUAGES[lang_hdr]
 
-        if not model_ready():
+        if mlx_whisper is None or not model_ready():
             self._send_json(
                 503, {"error": "Brakuje modelu. Kliknij dwukrotnie setup.command, "
                                "a instalator zajmie się resztą."})
@@ -255,8 +365,7 @@ class Handler(BaseHTTPRequestHandler):
                                "brew install ffmpeg"})
             return
 
-        length = int(self.headers.get("Content-Length") or 0)
-        if length <= 0:
+        if not saved_audio and length <= 0:
             self._send_json(400, {"error": "Przesłany plik jest pusty."})
             return
 
@@ -268,19 +377,13 @@ class Handler(BaseHTTPRequestHandler):
 
         started = time.time()
         try:
-            with tempfile.TemporaryDirectory(prefix="transcriber-") as td:
+            staging = store.temporary(saved_audio.parent) if saved_audio else nullcontext()
+            with tempfile.TemporaryDirectory(prefix="transcriber-") as td, staging as transcript:
                 td = Path(td)
-                src = td / "input.bin"
-
-                # Save the uploaded audio.
-                remaining = length
-                with open(src, "wb") as f:
-                    while remaining > 0:
-                        block = self.rfile.read(min(1 << 20, remaining))
-                        if not block:
-                            raise RuntimeError("Przerwano przesyłanie pliku.")
-                        f.write(block)
-                        remaining -= len(block)
+                src = saved_audio or td / "input.bin"
+                if not saved_audio:
+                    with src.open('wb') as f:
+                        store.copy_body(self.rfile, f, length)
 
                 self._emit({"type": "status", "message": "Rozplątuję dźwięki…"})
 
@@ -301,7 +404,6 @@ class Handler(BaseHTTPRequestHandler):
                     chunk_frames = CHUNK_SECONDS * rate
                     chunk_times = []
                     for i in range(total):
-                        ACTIVITY.ping()
                         if JOB.should_cancel():
                             self._emit({"type": "cancelled"})
                             return
@@ -323,6 +425,8 @@ class Handler(BaseHTTPRequestHandler):
                             condition_on_previous_text=False,
                         )
                         text = result.get("text", "").strip()
+                        if transcript and text:
+                            transcript.write((text + '\n').encode('utf-8'))
                         chunk_times.append(time.time() - t0)
 
                         self._emit({"type": "chunk", "index": i,
@@ -339,6 +443,11 @@ class Handler(BaseHTTPRequestHandler):
                                     "elapsed": time.time() - started,
                                     "eta": eta})
 
+                if JOB.should_cancel():
+                    self._emit({'type': 'cancelled'})
+                    return
+                if transcript:
+                    store.publish(transcript, saved_audio.with_suffix('.txt'))
                 self._emit({"type": "done",
                             "elapsed": time.time() - started,
                             "duration": duration})
@@ -435,6 +544,8 @@ def main() -> None:
 
     try:
         httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        # Drain any request accepted just as the idle watchdog decided to stop.
+        httpd.daemon_threads = False
     except OSError:
         print(f"Port {port} jest już zajęty.")
         print("Program pewnie już działa. Sprawdź karty przeglądarki")
