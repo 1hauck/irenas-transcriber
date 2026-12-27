@@ -7,3 +7,5 @@
 @keyframes wiggle{25%{transform:rotate(-2deg) scale(1.02)}75%{transform:rotate(2deg) scale(1.02)}}
 #egg-toast.pop{animation:pop .28s}
 @keyframes pop{from{transform:translateX(-50%) scale(.75);opacity:0}}
+body { background-image: url("pierogi.svg"); }
+.desktop div { text-shadow: 1px 1px 1px #143d3d, -1px -1px 1px #143d3d; }

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="128" viewBox="0 0 80 64" shape-rendering="crispEdges">
+  <defs>
+    <g id="pierog">
+      <path fill="#126666" d="M3 12h20v4h-3v2H6v-2H3z"/>
+      <path fill="#805c40" d="M0 9h2V6h3V3h4V1h8v2h4v3h2v3h2v5h-3v2h-5v1H7v-1H3v-2H0z"/>
+      <path fill="#edc388" d="M1 10h2V7h3V4h4V2h6v2h4v3h2v3h2v3h-3v2h-5v1H8v-1H4v-2H1z"/>
+      <path fill="#ffdfab" d="M5 10h2V7h3V5h6v2h3v3h2v2h-4v1H8v-1H5z"/>
+      <path fill="#bd8958" d="M2 9h2v2H2zM5 5h2v2H5zM9 2h2v2H9zM15 2h2v2h-2zM19 5h2v2h-2zM22 9h2v2h-2zM6 13h3v1H6zM10 14h7v1h-7z"/>
+    </g>
+    <path id="dill" fill="#75a982" d="M0 7h1V5h1V3h1V0h1v3h2V2h1v2H4v1H3v1h3v1H2v2H0zM0 2h1v2H0z"/>
+  </defs>
+  <use href="#pierog" x="8" y="5"/>
+  <use href="#pierog" transform="translate(72 36) scale(-1 1)"/>
+  <use href="#dill" x="56" y="10"/>
+  <use href="#dill" x="18" y="47"/>
+</svg>
