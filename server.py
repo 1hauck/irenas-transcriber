@@ -35,6 +35,9 @@ except ImportError as exc:
     sys.exit(1)
 
 APP_DIR = Path(__file__).resolve().parent
+# Who launched us? If that process dies (e.g. the Automator app is quit),
+# the parent watchdog stops the server instead of letting it go orphan.
+PARENT_PID = os.getppid()
 MODEL_DIR = APP_DIR / "models" / "medium"
 DEFAULT_PORT = 8765
 
@@ -388,6 +391,23 @@ def try_self_update() -> bool:
     return "Already up to date" not in (proc.stdout or "")
 
 
+def parent_watchdog(httpd: ThreadingHTTPServer) -> None:
+    """Stop the server when its launching process goes away.
+
+    Automator apps orphan their child processes on quit: without this,
+    quitting the Dock app leaves the server running forever - a zombie
+    holding the port and serving stale code.
+    """
+    if PARENT_PID == 1:
+        return  # already detached at startup (daemon-style) - nothing to watch
+    while True:
+        time.sleep(2)
+        if os.getppid() != PARENT_PID:
+            print("Zamknieto aplikacje - zatrzymuje serwer.")
+            httpd.shutdown()
+            return
+
+
 def main() -> None:
     # Make startup messages land in server.log immediately (stdout is
     # block-buffered when redirected to a file).
@@ -436,6 +456,8 @@ def main() -> None:
     watchdog = threading.Thread(target=idle_watchdog, args=(httpd,),
                                  daemon=True)
     watchdog.start()
+    threading.Thread(target=parent_watchdog, args=(httpd,),
+                     daemon=True).start()
 
     try:
         httpd.serve_forever()
