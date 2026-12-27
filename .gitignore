@@ -1,0 +1,12 @@
+# Heavy local artifacts — rebuilt by setup.command on each machine,
+# never synced.
+.venv/
+models/
+
+# Runtime artifacts
+server.log
+
+# macOS / Python noise
+.DS_Store
+__pycache__/
+*.pyc

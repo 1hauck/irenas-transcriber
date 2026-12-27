@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Irena's Transcriber</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+
+  <header>
+    <h1 id="app-title" title="psst&hellip; click me five times &#128064;">Irena's Transcriber</h1>
+    <p class="subtitle">Whisper lives on this Mac &middot; even the wifi can&rsquo;t eavesdrop &middot; 100% offline</p>
+    <p id="model-status" class="model-status">
+      <span class="dot"></span>
+      <span id="model-status-text">Checking model&hellip;</span>
+    </p>
+  </header>
+
+  <div id="offline-banner" class="banner" hidden>
+    <span id="banner-text"></span>
+  </div>
+
+  <section class="card">
+    <div id="dropzone" class="dropzone" tabindex="0" role="button"
+         aria-label="Choose an audio file">
+      <p class="dz-main">Drop an audio file here</p>
+      <p class="dz-sub">MP3, M4A, WAV&hellip; up to ~2 hours &mdash; it won&rsquo;t bite &#127908;</p>
+      <button type="button" class="btn browse-btn">Browse files&hellip;</button>
+    </div>
+    <input type="file" id="file-input" class="offscreen-input"
+           accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg,.flac,.wma">
+    <div id="file-info" class="file-info" hidden>
+      <span id="file-name" class="file-name"></span>
+      <span id="file-meta" class="file-meta"></span>
+      <button id="clear-file" class="link-btn" type="button">change</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <label for="language">Language</label>
+      <select id="language" title="Picking the language explicitly is slightly faster and more reliable">
+        <option value="auto" selected>Auto-detect</option>
+        <option value="en">English</option>
+        <option value="pl">Polish</option>
+      </select>
+      <span class="spacer"></span>
+      <button id="transcribe-btn" class="btn primary" disabled>Transcribe</button>
+      <button id="cancel-btn" class="btn" hidden>Cancel</button>
+    </div>
+
+    <div id="progress-wrap" class="progress-wrap" hidden>
+      <div class="bar"><div id="bar-fill" class="bar-fill"></div></div>
+      <div id="progress-text" class="progress-text"></div>
+    </div>
+
+    <div id="status" class="status" hidden></div>
+    <div id="error" class="error" hidden></div>
+  </section>
+
+  <section class="card" id="transcript-card" hidden>
+    <div class="row space">
+      <h2>Transcript</h2>
+      <div class="btn-pair">
+        <button id="copy-btn" class="btn" disabled>Copy</button>
+        <button id="download-btn" class="btn outline" disabled>Download .txt</button>
+      </div>
+    </div>
+    <div id="transcript" class="transcript" aria-live="polite"></div>
+  </section>
+
+  <div id="egg-toast" class="egg-toast" hidden></div>
+
+  <footer>Made with &#128153; on this Mac &mdash; no accounts, no cloud, no telemetry, no drama.</footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
