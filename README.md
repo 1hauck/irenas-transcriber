@@ -31,7 +31,7 @@ Close the Terminal window (or press Ctrl+C in it) to stop the app.
 
 ## Staying updated (automatic)
 
-The app is a git repo on GitHub (`irenas-transcriber`). On every launch it
+The app is a git repo on GitHub (`1hauck/irenas-transcriber`). On every launch it
 runs a quick `git pull` first — so changes pushed from another computer
 arrive here automatically the next time the app is opened. No credentials
 are needed on this Mac, and it silently keeps the current version when
@@ -40,7 +40,7 @@ offline.
 For the family developer, on your own Mac:
 
 ```sh
-git clone https://github.com/<your-username>/irenas-transcriber.git
+git clone https://github.com/1hauck/irenas-transcriber.git
 # ... edit files ...
 git add -A && git commit -m "describe the change" && git push
 ```
